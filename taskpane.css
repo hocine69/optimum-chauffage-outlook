@@ -27,3 +27,8 @@ input[type=range] { width:100%; margin:8px 0; }
 .note { background:#fff6e0; border-radius:8px; padding:8px; font-size:12px; }
 details { color:var(--muted); font-size:12px; } details li { margin:3px 0; }
 body.cool .temp output { color:var(--cool); } body.heat .temp output { color:var(--heat); }
+
+.chips button:not(.on) { color:var(--muted); }
+.chips button[data-zone]:not([data-zone=all]):not(.on) { opacity:.75; }
+.hint { font-size:12px; color:var(--muted); margin-top:6px; }
+.chips button.on:not([data-zone=all])::before { content:'✓ '; }

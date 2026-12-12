@@ -4,7 +4,7 @@
 (function () {
   const cfg = window.OC_CONFIG;
   const $ = (s) => document.querySelector(s);
-  const state = {mode: 'heat', zone: 'all', temp: cfg.heat.def, useDefault: false};
+  const state = {mode: 'heat', zones: [], temp: cfg.heat.def, useDefault: false};   // zones vides = toutes
   let item = null;
 
   const label = (t) => (Number.isInteger(t) ? t + '°' : String(t).replace('.', ',') + '°');
@@ -12,11 +12,13 @@
   const has = (subject, word) => (' ' + norm(subject) + ' ').includes(' ' + norm(word) + ' ');
 
   // Même syntaxe que l'app : « Chauffage RDC Z2 19° », « Clim RDC Z2 24° », « Chauffage 20° », « Climatisation 25° »
+  // Plusieurs zones : « Chauffage Étage Z1, RDC Z2 19° » (l'app retient chaque zone nommée).
+  const allSelected = () => state.zones.length === 0 || state.zones.length === cfg.zones.length;
   function subject() {
     const m = cfg[state.mode];
     let s;
-    if (state.zone === 'all') s = state.mode === 'cool' ? cfg.cool.allWord : cfg.heat.word;
-    else s = m.word + ' ' + state.zone;
+    if (allSelected()) s = state.mode === 'cool' ? cfg.cool.allWord : cfg.heat.word;
+    else s = m.word + ' ' + cfg.zones.filter((z) => state.zones.includes(z)).join(', ');
     if (!state.useDefault) s += ' ' + label(state.temp);
     return s;
   }
@@ -26,7 +28,7 @@
     if (!text) return;
     if (has(text, cfg.cool.word) || has(text, cfg.cool.allWord)) state.mode = 'cool';
     else if (has(text, cfg.heat.word)) state.mode = 'heat';
-    state.zone = cfg.zones.find((z) => has(text, z)) || 'all';
+    state.zones = cfg.zones.filter((z) => has(text, z));
     const m = text.match(/(\d+(?:[.,]\d+)?)\s*°/) || (' ' + text + ' ').match(/\s(\d+(?:[.,]\d+)?)(?=\s)/);
     if (m) {
       const v = parseFloat(m[1].replace(',', '.'));
@@ -37,7 +39,13 @@
   function render() {
     document.body.className = state.mode;
     document.querySelectorAll('#mode button').forEach((b) => b.classList.toggle('on', b.dataset.mode === state.mode));
-    document.querySelectorAll('#zones button').forEach((b) => b.classList.toggle('on', b.dataset.zone === state.zone));
+    document.querySelectorAll('#zones button').forEach((b) => {
+      const on = b.dataset.zone === 'all' ? allSelected() : (!allSelected() && state.zones.includes(b.dataset.zone));
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    $('#zhint').textContent = allSelected() ? 'Toutes les zones sont concernées.'
+      : state.zones.length + ' zone' + (state.zones.length > 1 ? 's' : '') + ' sélectionnée' + (state.zones.length > 1 ? 's' : '') + '.';
     const m = cfg[state.mode];
     const r = $('#trange');
     r.min = m.min; r.max = m.max;
@@ -55,7 +63,16 @@
   [['all', 'Toutes les zones']].concat(cfg.zones.map((z) => [z, z])).forEach(([id, txt]) => {
     const b = document.createElement('button');
     b.type = 'button'; b.dataset.zone = id; b.textContent = txt;
-    b.addEventListener('click', () => { state.zone = id; render(); });
+    b.addEventListener('click', () => {
+      if (id === 'all') { state.zones = []; }
+      else {
+        // depuis « toutes », un clic sélectionne uniquement cette zone ; ensuite on coche / décoche
+        if (allSelected()) state.zones = [id];
+        else if (state.zones.includes(id)) state.zones = state.zones.filter((z) => z !== id);
+        else state.zones = state.zones.concat(id);
+      }
+      render();
+    });
     zbox.append(b);
   });
   document.querySelectorAll('#mode button').forEach((b) => b.addEventListener('click', () => {
