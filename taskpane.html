@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Consigne chauffage</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <link rel="stylesheet" href="taskpane.css">
+  <script src="config.js" defer></script>
+  <script src="taskpane.js" defer></script>
+</head>
+<body>
+  <header><img src="assets/icon-32.png" alt=""> <span>Consigne chauffage</span></header>
+  <main>
+    <div id="offline" class="note" hidden>Aperçu hors Outlook : ouvrez un événement dans Outlook pour remplir son titre.</div>
+
+    <section>
+      <h2>Mode</h2>
+      <div class="seg" id="mode">
+        <button type="button" data-mode="heat" class="on">🔥 Chauffage</button>
+        <button type="button" data-mode="cool">❄ Climatisation</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Zone</h2>
+      <div class="chips" id="zones"></div>
+    </section>
+
+    <section>
+      <h2>Température</h2>
+      <div class="temp">
+        <button type="button" id="minus" aria-label="Moins 0,5 °C">−</button>
+        <output id="tval">20°</output>
+        <button type="button" id="plus" aria-label="Plus 0,5 °C">+</button>
+      </div>
+      <input type="range" id="trange" step="0.5">
+      <label class="check"><input type="checkbox" id="tdefault"> Consigne par défaut de l'app (pas de température dans le titre)</label>
+    </section>
+
+    <section>
+      <h2>Titre de l'événement</h2>
+      <div id="preview" class="preview"></div>
+      <button type="button" id="apply" class="primary">Appliquer au titre</button>
+      <div id="status" class="status" role="status"></div>
+    </section>
+
+    <details>
+      <summary>Comment l'app lit les titres</summary>
+      <ul>
+        <li>Un nom de zone (« RDC Z2 ») : seule cette zone est concernée.</li>
+        <li>« Chauffage » ou « Climatisation » seul : toutes les zones.</li>
+        <li>« Clim » ou « Climatisation » : créneau de climatisation. « Chauffage » : créneau de chauffage.</li>
+        <li>« 21° » : consigne de ce créneau. Sans température, l'app prend sa consigne confort.</li>
+        <li>L'app démarre en avance pour que la température soit atteinte à l'heure de début, et peut couper un peu avant la fin.</li>
+        <li>Un événement marqué « Libre » ou annulé est ignoré.</li>
+      </ul>
+    </details>
+  </main>
+</body>
+</html>
