@@ -1,34 +1,37 @@
 'use strict';
 // Consigne chauffage : compose le titre d'un événement Outlook pour l'app Optimum Chauffage.
 // Aucun appel réseau : seul le titre de l'événement ouvert est lu et modifié.
+// La liste des pièces est privée : elle est saisie dans le panneau et enregistrée dans les
+// paramètres du complément de la boîte Outlook (roamingSettings), jamais dans ce site public.
 (function () {
   const cfg = window.OC_CONFIG;
   const $ = (s) => document.querySelector(s);
   const state = {mode: 'heat', zones: [], temp: cfg.heat.def, useDefault: false};   // zones vides = toutes
+  let rooms = [];                                   // [{label, aliases}]
   let item = null;
 
+  const labels = () => rooms.map((r) => r.label);
   const label = (t) => (Number.isInteger(t) ? t + '°' : String(t).replace('.', ',') + '°');
   const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const has = (subject, word) => (' ' + norm(subject) + ' ').includes(' ' + norm(word) + ' ');
+  const allSelected = () => state.zones.length === 0 || state.zones.length === rooms.length;
 
-  // Même syntaxe que l'app : « Chauffage RDC Z2 19° », « Clim RDC Z2 24° », « Chauffage 20° », « Climatisation 25° »
-  // Plusieurs zones : « Chauffage Étage Z1, RDC Z2 19° » (l'app retient chaque zone nommée).
-  const allSelected = () => state.zones.length === 0 || state.zones.length === cfg.zones.length;
+  // Même syntaxe que l'app : « Chauffage Salon 19° », « Clim Chambre 1, Salon 24° », « Chauffage 20° »
   function subject() {
     const m = cfg[state.mode];
     let s;
     if (allSelected()) s = state.mode === 'cool' ? cfg.cool.allWord : cfg.heat.word;
-    else s = m.word + ' ' + cfg.zones.filter((z) => state.zones.includes(z)).join(', ');
+    else s = m.word + ' ' + labels().filter((z) => state.zones.includes(z)).join(', ');
     if (!state.useDefault) s += ' ' + label(state.temp);
     return s;
   }
 
-  // Préremplit depuis un titre existant
+  // Préremplit depuis un titre existant (anciens noms reconnus via les alias)
   function parse(text) {
     if (!text) return;
     if (has(text, cfg.cool.word) || has(text, cfg.cool.allWord)) state.mode = 'cool';
     else if (has(text, cfg.heat.word)) state.mode = 'heat';
-    state.zones = cfg.zones.filter((z) => has(text, z));
+    state.zones = rooms.filter((r) => has(text, r.label) || r.aliases.some((a) => has(text, a))).map((r) => r.label);
     const m = text.match(/(\d+(?:[.,]\d+)?)\s*°/) || (' ' + text + ' ').match(/\s(\d+(?:[.,]\d+)?)(?=\s)/);
     if (m) {
       const v = parseFloat(m[1].replace(',', '.'));
@@ -58,23 +61,75 @@
 
   function status(msg, err) { const s = $('#status'); s.textContent = msg; s.className = 'status' + (err ? ' err' : ''); }
 
-  // zones
-  const zbox = $('#zones');
-  [['all', 'Toutes les zones']].concat(cfg.zones.map((z) => [z, z])).forEach(([id, txt]) => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.dataset.zone = id; b.textContent = txt;
-    b.addEventListener('click', () => {
-      if (id === 'all') { state.zones = []; }
-      else {
-        // depuis « toutes », un clic sélectionne uniquement cette zone ; ensuite on coche / décoche
-        if (allSelected()) state.zones = [id];
+  // ------------------------------------------------------------ boutons de zones
+  function buildZones() {
+    const zbox = $('#zones');
+    zbox.replaceChildren();
+    if (!rooms.length) {
+      const p = document.createElement('div');
+      p.className = 'hint';
+      p.textContent = 'Aucune pièce : cliquez sur « ⚙ Pièces » pour saisir vos zones (une seule fois). Sans pièce, le titre vise toutes les zones.';
+      zbox.append(p);
+    }
+    [['all', 'Toutes les zones']].concat(labels().map((z) => [z, z])).forEach(([id, txt]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.dataset.zone = id; b.textContent = txt;
+      b.addEventListener('click', () => {
+        if (id === 'all') state.zones = [];
+        else if (allSelected()) state.zones = [id];        // depuis « toutes » : cette pièce seule
         else if (state.zones.includes(id)) state.zones = state.zones.filter((z) => z !== id);
         else state.zones = state.zones.concat(id);
-      }
-      render();
+        render();
+      });
+      zbox.append(b);
     });
-    zbox.append(b);
+  }
+
+  // ------------------------------------------------------------ pièces (privées)
+  // Édition : une pièce par ligne ; anciens noms reconnus après « = », séparés par des virgules.
+  function parseRooms(text) {
+    return String(text || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+      const i = l.indexOf('=');
+      const lab = (i < 0 ? l : l.slice(0, i)).trim();
+      const al = i < 0 ? '' : l.slice(i + 1);
+      return {label: lab, aliases: al.split(',').map((a) => a.trim()).filter(Boolean)};
+    }).filter((r) => r.label);
+  }
+  const roomsText = () => rooms.map((r) => r.label + (r.aliases.length ? ' = ' + r.aliases.join(', ') : '')).join('\n');
+  const hasRoaming = () => !!(window.Office && Office.context && Office.context.roamingSettings);
+
+  function loadRooms() {
+    let v = null;
+    try {
+      v = hasRoaming() ? Office.context.roamingSettings.get('rooms') : JSON.parse(localStorage.getItem('oc_rooms') || 'null');
+    } catch (e) { v = null; }
+    rooms = Array.isArray(v)
+      ? v.filter((r) => r && r.label).map((r) => ({label: String(r.label), aliases: Array.isArray(r.aliases) ? r.aliases.map(String) : []}))
+      : [];
+  }
+  function saveRooms(cb) {
+    if (hasRoaming()) {
+      Office.context.roamingSettings.set('rooms', rooms);
+      Office.context.roamingSettings.saveAsync((r) => cb(r.status === Office.AsyncResultStatus.Succeeded ? null : (r.error && r.error.message)));
+    } else { localStorage.setItem('oc_rooms', JSON.stringify(rooms)); cb(null); }
+  }
+
+  $('#rooms-edit').addEventListener('click', () => {
+    const box = $('#rooms-box');
+    box.hidden = !box.hidden;
+    if (!box.hidden) $('#rooms-text').value = roomsText();
   });
+  $('#rooms-save').addEventListener('click', () => {
+    rooms = parseRooms($('#rooms-text').value);
+    state.zones = state.zones.filter((z) => labels().includes(z));
+    saveRooms((err) => {
+      if (err) { status('Enregistrement impossible : ' + err, true); return; }
+      $('#rooms-box').hidden = true; buildZones(); render();
+      status(rooms.length + ' pièce(s) enregistrée(s) dans votre boîte Outlook.');
+    });
+  });
+
+  // ------------------------------------------------------------ mode, température, titre
   document.querySelectorAll('#mode button').forEach((b) => b.addEventListener('click', () => {
     if (state.mode !== b.dataset.mode) { state.mode = b.dataset.mode; state.temp = cfg[state.mode].def; }
     render();
@@ -93,22 +148,21 @@
     });
   });
 
-  render();
-  const boot = () => {
-    if (window.Office && Office.onReady) {
-      Office.onReady((info) => {
-        if (info.host === Office.HostType.Outlook && Office.context.mailbox && Office.context.mailbox.item) {
-          item = Office.context.mailbox.item;
-          if (item.subject && item.subject.getAsync) {
-            item.subject.getAsync((r) => { if (r.status === Office.AsyncResultStatus.Succeeded) { parse(r.value); render(); } });
-          }
-        } else {
-          $('#offline').hidden = false;
-        }
-      });
-    } else {
-      $('#offline').hidden = false;
-    }
-  };
-  boot();
+  // ------------------------------------------------------------ démarrage
+  loadRooms(); buildZones(); render();
+  if (window.Office && Office.onReady) {
+    Office.onReady((info) => {
+      if (info.host === Office.HostType.Outlook && Office.context.mailbox && Office.context.mailbox.item) {
+        item = Office.context.mailbox.item;
+        loadRooms(); buildZones();
+        if (item.subject && item.subject.getAsync) {
+          item.subject.getAsync((r) => { if (r.status === Office.AsyncResultStatus.Succeeded) parse(r.value); render(); });
+        } else render();
+      } else {
+        $('#offline').hidden = false;
+      }
+    });
+  } else {
+    $('#offline').hidden = false;
+  }
 })();

@@ -32,3 +32,9 @@ body.cool .temp output { color:var(--cool); } body.heat .temp output { color:var
 .chips button[data-zone]:not([data-zone=all]):not(.on) { opacity:.75; }
 .hint { font-size:12px; color:var(--muted); margin-top:6px; }
 .chips button.on:not([data-zone=all])::before { content:'✓ '; }
+
+h2.row { display:flex; justify-content:space-between; align-items:center; }
+button.link { border:0; background:none; color:var(--accent); font:inherit; font-size:12px; text-transform:none; letter-spacing:0; cursor:pointer; padding:0; }
+.rooms { display:grid; gap:6px; margin-bottom:8px; }
+.rooms textarea { width:100%; font:inherit; font-size:13px; padding:6px; border:1px solid var(--line); border-radius:6px; }
+[hidden] { display:none !important; }

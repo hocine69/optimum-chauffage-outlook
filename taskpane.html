@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Consigne chauffage</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="taskpane.css?v=2">
-  <script src="config.js?v=2" defer></script>
-  <script src="taskpane.js?v=2" defer></script>
+  <link rel="stylesheet" href="taskpane.css?v=4">
+  <script src="config.js?v=4" defer></script>
+  <script src="taskpane.js?v=4" defer></script>
 </head>
 <body>
   <header><img src="assets/icon-32.png" alt=""> <span>Consigne chauffage</span></header>
@@ -23,7 +23,12 @@
     </section>
 
     <section>
-      <h2>Zones</h2>
+      <h2 class="row">Zones <button type="button" id="rooms-edit" class="link">⚙ Pièces</button></h2>
+      <div id="rooms-box" class="rooms" hidden>
+        <div class="hint">Une pièce par ligne, avec le nom utilisé dans l'app. Anciens noms reconnus après « = » :</div>
+        <textarea id="rooms-text" rows="5" placeholder="Chambre 1 = Étage Z1&#10;Salon = RDC Z2"></textarea>
+        <button type="button" id="rooms-save" class="primary">Enregistrer dans ma boîte Outlook</button>
+      </div>
       <div class="chips" id="zones"></div>
       <div class="hint" id="zhint"></div>
     </section>
@@ -49,7 +54,7 @@
     <details>
       <summary>Comment l'app lit les titres</summary>
       <ul>
-        <li>Un ou plusieurs noms de zones (« Étage Z1, RDC Z2 ») : seules ces zones sont concernées.</li>
+        <li>Un ou plusieurs noms de pièces (« Chambre 1, Salon ») : seules ces pièces sont concernées, si le titre contient aussi « Chauffage », « Clim », « Absence » ou une température.</li>
         <li>« Chauffage » ou « Climatisation » seul : toutes les zones.</li>
         <li>« Clim » ou « Climatisation » : créneau de climatisation. « Chauffage » : créneau de chauffage.</li>
         <li>« 21° » : consigne de ce créneau. Sans température, l'app prend sa consigne confort.</li>

@@ -11,4 +11,4 @@ Le complément ne fait aucun appel réseau : il lit et modifie uniquement le tit
 Installation : voir la page https://hocine69.github.io/optimum-chauffage-outlook/
 (Outlook → Applications → Compléments → Ajouter un complément personnalisé → À partir d'un fichier → `manifest.xml`).
 
-Zones : modifier `config.js` si une zone est ajoutée ou renommée dans l'app.
+Pièces : saisies dans le panneau (⚙ Pièces) et enregistrées dans les paramètres du complément de la boîte Outlook (roamingSettings). Aucune donnée personnelle dans ce dépôt.

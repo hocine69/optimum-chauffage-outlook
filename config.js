@@ -1,7 +1,7 @@
-// Zones de chauffage : les libellés doivent correspondre aux mots-clés des zones dans l'app
-// Optimum Chauffage (onglet Zones). Modifiez cette liste si vous ajoutez ou renommez une zone.
+// Réglages publics du complément. Aucune donnée personnelle ici : la liste des pièces est saisie
+// dans le panneau (bouton « ⚙ Pièces ») et enregistrée dans les paramètres du complément de la
+// boîte Outlook de l'utilisateur (roamingSettings), visibles de lui seul.
 window.OC_CONFIG = {
-  zones: ['Étage Z1', 'Étage Z2', 'RDC Z1', 'RDC Z2'],
   heat: {word: 'Chauffage', min: 12, max: 24, def: 20},     // mot-clé et plage de consigne en chauffage
   cool: {word: 'Clim', allWord: 'Climatisation', min: 20, max: 30, def: 25},
 };
